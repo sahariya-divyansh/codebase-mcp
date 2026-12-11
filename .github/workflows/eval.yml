@@ -1,7 +1,7 @@
 name: Retrieval benchmark
 
-# Runs the ablation with the real neural embedder (downloaded from Hugging Face on the runner)
-# and publishes the table to the job summary. Manual or weekly, since the model download is large.
+# Runs both benchmarks with the real neural embedder (downloaded on the runner) and publishes the
+# tables to the job summary. Manual or weekly, since the model download and CPU embedding are slow.
 on:
   workflow_dispatch:
   schedule:
@@ -10,6 +10,7 @@ on:
 jobs:
   benchmark:
     runs-on: ubuntu-latest
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -17,24 +18,51 @@ jobs:
           python-version: "3.12"
       - name: Install
         run: pip install -e ".[neural]"
-      - name: Fetch the Flask 3.1.0 source used as the corpus
-        run: |
-          pip download flask==3.1.0 --no-deps --no-binary :all: -d corpus
-          tar -xzf corpus/flask-3.1.0.tar.gz -C corpus
       - name: Cache embedding models
         uses: actions/cache@v4
         with:
           path: ~/.cache/fastembed
           key: fastembed-${{ hashFiles('src/repomind/config.py') }}
-      - name: Offline embedder
-        run: python eval/run_eval.py --repo corpus/flask-3.1.0/src --embedder hashing --out results-hashing.md
-      - name: Neural embedder (jina-embeddings-v2-base-code)
+
+      - name: Fetch the Flask 3.1.0 source used by the retrieval ablation
+        run: |
+          pip download flask==3.1.0 --no-deps --no-binary :all: -d corpus
+          tar -xzf corpus/flask-3.1.0.tar.gz -C corpus
+      - name: Retrieval ablation (offline embedder)
+        run: python eval/run_eval.py --repo corpus/flask-3.1.0/src --embedder hashing --out results-ablation-offline.md
+      - name: Retrieval ablation (neural embedder)
         env:
           FASTEMBED_CACHE_PATH: ~/.cache/fastembed
-        run: python eval/run_eval.py --repo corpus/flask-3.1.0/src --embedder fastembed --out results-neural.md
+        run: python eval/run_eval.py --repo corpus/flask-3.1.0/src --embedder fastembed --out results-ablation-neural.md
+
+      - name: Clone the repositories the issue benchmarks were mined from
+        run: |
+          for repo in flask werkzeug click; do
+            git clone --filter=blob:none --quiet https://github.com/pallets/$repo corpus/$repo
+          done
+      - name: Issue localization (neural embedder)
+        env:
+          FASTEMBED_CACHE_PATH: ~/.cache/fastembed
+        run: |
+          : > results-localization.md
+          for repo in flask werkzeug click; do
+            python eval/run_localization.py \
+              --repo corpus/$repo --queries eval/${repo}_issues.jsonl \
+              --embedder fastembed --name "$repo" >> results-localization.md
+            echo >> results-localization.md
+          done
+
       - name: Publish
         run: |
-          { echo "## Offline hashing embedder"; cat results-hashing.md; echo; echo "## Neural embedder"; cat results-neural.md; } >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo "## Issue localization (neural embedder)"
+            cat results-localization.md
+            echo "## Retrieval ablation (neural embedder)"
+            cat results-ablation-neural.md
+            echo
+            echo "## Retrieval ablation (offline embedder)"
+            cat results-ablation-offline.md
+          } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
           name: benchmark-results

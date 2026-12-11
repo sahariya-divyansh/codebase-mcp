@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+* `get_task_context`: a localization funnel (files -> symbols -> call graph) that packs one
+  task brief into a token budget, with the strongest evidence first and last
+* `remember`: durable repository notes that grow and merge instead of being rewritten, exported
+  to `.repomind/NOTES.md` and recalled automatically in task briefs
+* `query_index`: guarded read-only SQL over the index, for questions retrieval cannot answer
+* `eval/build_issue_benchmark.py`: generate a code-localization benchmark from any repository's
+  changelog and git history; 163 mined issues committed for Flask, Werkzeug and Click
+* `eval/run_localization.py`: file-localization scores with bootstrap 95% confidence intervals
+  and a most-common-file baseline
+* Measured and rejected approximate two-stage vector search; kept as a documented experiment
+
 ## 0.1.0
 
 First release.
