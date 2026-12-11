@@ -14,9 +14,11 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -e ".[dev]"
-      - run: ruff check src tests eval
-      - run: ruff format --check src tests eval
+      - run: ruff check src tests eval scripts
+      - run: ruff format --check src tests eval scripts
       - run: mypy src
+      - name: README figures are up to date
+        run: python scripts/build_figures.py && git diff --exit-code docs/assets
 
   test:
     runs-on: ${{ matrix.os }}

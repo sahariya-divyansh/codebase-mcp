@@ -1,0 +1,26 @@
+{
+  "corpus": "flask-3.1.0/src",
+  "queries": 40,
+  "runs": {
+    "jinaai/jina-embeddings-v2-base-code": [
+      {"chunking": "lines", "retrieval": "BM25", "hit1": 0.450, "recall5": 0.850, "mrr": 0.613, "ndcg10": 0.652},
+      {"chunking": "lines", "retrieval": "Dense", "hit1": 0.600, "recall5": 0.925, "mrr": 0.746, "ndcg10": 0.772},
+      {"chunking": "lines", "retrieval": "BM25 + Dense (RRF)", "hit1": 0.625, "recall5": 0.875, "mrr": 0.738, "ndcg10": 0.754},
+      {"chunking": "cast", "retrieval": "BM25", "hit1": 0.575, "recall5": 0.850, "mrr": 0.693, "ndcg10": 0.706},
+      {"chunking": "cast", "retrieval": "Dense", "hit1": 0.700, "recall5": 0.975, "mrr": 0.815, "ndcg10": 0.822},
+      {"chunking": "cast", "retrieval": "BM25 + Dense (RRF)", "hit1": 0.750, "recall5": 0.975, "mrr": 0.850, "ndcg10": 0.850},
+      {"chunking": "cast", "retrieval": "+ symbol lookup (default)", "hit1": 0.750, "recall5": 0.975, "mrr": 0.850, "ndcg10": 0.854},
+      {"chunking": "cast", "retrieval": "+ PageRank prior", "hit1": 0.700, "recall5": 0.975, "mrr": 0.817, "ndcg10": 0.824}
+    ],
+    "hashing-1024": [
+      {"chunking": "lines", "retrieval": "BM25", "hit1": 0.450, "recall5": 0.850, "mrr": 0.613, "ndcg10": 0.652},
+      {"chunking": "lines", "retrieval": "Dense", "hit1": 0.400, "recall5": 0.725, "mrr": 0.560, "ndcg10": 0.584},
+      {"chunking": "lines", "retrieval": "BM25 + Dense (RRF)", "hit1": 0.425, "recall5": 0.875, "mrr": 0.591, "ndcg10": 0.646},
+      {"chunking": "cast", "retrieval": "BM25", "hit1": 0.575, "recall5": 0.850, "mrr": 0.693, "ndcg10": 0.706},
+      {"chunking": "cast", "retrieval": "Dense", "hit1": 0.475, "recall5": 0.775, "mrr": 0.616, "ndcg10": 0.631},
+      {"chunking": "cast", "retrieval": "BM25 + Dense (RRF)", "hit1": 0.600, "recall5": 0.900, "mrr": 0.714, "ndcg10": 0.740},
+      {"chunking": "cast", "retrieval": "+ symbol lookup (default)", "hit1": 0.600, "recall5": 0.900, "mrr": 0.714, "ndcg10": 0.741},
+      {"chunking": "cast", "retrieval": "+ PageRank prior", "hit1": 0.575, "recall5": 0.875, "mrr": 0.694, "ndcg10": 0.721}
+    ]
+  }
+}
