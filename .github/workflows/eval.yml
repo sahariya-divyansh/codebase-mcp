@@ -28,12 +28,14 @@ jobs:
         run: |
           pip download flask==3.1.0 --no-deps --no-binary :all: -d corpus
           tar -xzf corpus/flask-3.1.0.tar.gz -C corpus
+      # Every step tees its table into the log as well as a file, so the numbers are readable
+      # from the run page without downloading the artifact.
       - name: Retrieval ablation (offline embedder)
-        run: python eval/run_eval.py --repo corpus/flask-3.1.0/src --embedder hashing --out results-ablation-offline.md
+        run: python eval/run_eval.py --repo corpus/flask-3.1.0/src --embedder hashing | tee results-ablation-offline.md
       - name: Retrieval ablation (neural embedder)
         env:
           FASTEMBED_CACHE_PATH: ~/.cache/fastembed
-        run: python eval/run_eval.py --repo corpus/flask-3.1.0/src --embedder fastembed --out results-ablation-neural.md
+        run: python eval/run_eval.py --repo corpus/flask-3.1.0/src --embedder fastembed | tee results-ablation-neural.md
 
       - name: Clone the repositories the issue benchmarks were mined from
         run: |
@@ -48,7 +50,7 @@ jobs:
           for repo in flask werkzeug click; do
             python eval/run_localization.py \
               --repo corpus/$repo --queries eval/${repo}_issues.jsonl \
-              --embedder fastembed --name "$repo" >> results-localization.md
+              --embedder fastembed --name "$repo" | tee -a results-localization.md
             echo >> results-localization.md
           done
 
