@@ -70,6 +70,12 @@ class Retriever:
         self.graph = graph
 
     def _dense(self, query: str, limit: int) -> list[int]:
+        """Exact cosine search over chunk vectors.
+
+        Exact rather than approximate on purpose: at 17k chunks the full scan takes about 3 ms,
+        while embedding the query takes about 30 ms, so the scan is not the bottleneck worth
+        approximating. ``eval/experiments/two_stage_search.py`` has the measurements.
+        """
         ids, mat = self.store.vector_matrix(self.embedder.name)
         if len(ids) == 0:
             return []

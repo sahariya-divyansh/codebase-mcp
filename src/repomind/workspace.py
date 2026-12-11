@@ -10,6 +10,7 @@ from functools import cached_property
 from pathlib import Path
 
 from repomind.config import Settings
+from repomind.context import ContextBuilder, TaskContext
 from repomind.embeddings import Embedder, Reranker, load_embedder, load_reranker
 from repomind.graph import CodeGraph
 from repomind.indexer import Indexer, IndexReport, ProgressFn
@@ -65,6 +66,11 @@ class Workspace:
     ) -> list[Hit]:
         retriever = Retriever(self.store, self.embedder, self.reranker, self.graph)
         return retriever.search(query, k=k, path_glob=path_glob, language=language, config=config)
+
+    def task_context(
+        self, task: str, budget: int = 6000, max_files: int = 5, position_aware: bool = True
+    ) -> TaskContext:
+        return ContextBuilder(self).build(task, budget, max_files, position_aware)
 
     def resolve_path(self, rel: str) -> Path:
         """Resolve a user-supplied path, refusing anything outside the repository."""

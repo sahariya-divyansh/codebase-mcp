@@ -6,6 +6,9 @@ trimmed, and locations are always ``path:line`` so the agent can follow up preci
 
 from __future__ import annotations
 
+import re
+
+from repomind.context import TaskContext
 from repomind.graph import CallSite
 from repomind.retrieval import Hit
 from repomind.store import SymbolRow
@@ -71,4 +74,63 @@ def format_context(
         )
     else:
         out.append("- no calls into indexed code")
+    return "\n".join(out)
+
+
+def format_task_context(ctx: TaskContext) -> str:
+    """Render a task brief: where to look, what is known, then the code itself."""
+    if not ctx.items:
+        return (
+            f"No code found for `{ctx.task}`. Check `index_status`, or try `search_code` with "
+            "different wording."
+        )
+    detail_counts: dict[str, int] = {}
+    for item in ctx.items:
+        detail_counts[item.detail] = detail_counts.get(item.detail, 0) + 1
+    shown = ", ".join(f"{n} {level}" for level, n in detail_counts.items())
+
+    out = [f"# Task context: {ctx.task}\n"]
+    out.append("## Where to look\n")
+    out.extend(f"{i}. `{path}`" for i, (path, _) in enumerate(ctx.files, 1))
+    if ctx.notes:
+        out.append("\n## Known about this repository\n")
+        out.extend(
+            f"- {note.text}" + (f" _({note.scope})_" if note.scope != "repo" else "")
+            for note in ctx.notes
+        )
+    out.append(
+        f"\n<sub>{len(ctx.items)} sections ({shown}) · about {ctx.used_tokens} of "
+        f"{ctx.budget} tokens · most relevant first and last</sub>\n"
+    )
+    out.append("## Code\n")
+    for item in ctx.items:
+        title = f"`{item.location}`"
+        if item.qualname:
+            title += f" — **{item.qualname}** ({item.kind})"
+        out.append(f"### {title}")
+        out.append(
+            f"<sub>{item.reason}{'' if item.detail == 'full' else f' · {item.detail} only'}</sub>\n"
+        )
+        out.append(f"```\n{item.source}\n```")
+    return "\n".join(out)
+
+
+def format_table(columns: list[str], rows: list[tuple], limit: int) -> str:
+    """Render query results as a Markdown table, with cells kept short."""
+    if not columns:
+        return "Query ran but returned no columns."
+    if not rows:
+        return "No rows matched."
+
+    def cell(value: object) -> str:
+        text = "" if value is None else str(value)
+        text = re.sub(r"\s+", " ", text).strip()
+        return (text[:117] + "...") if len(text) > 120 else (text or "—")
+
+    out = ["| " + " | ".join(columns) + " |", "|" + "---|" * len(columns)]
+    out.extend("| " + " | ".join(cell(v) for v in row) + " |" for row in rows)
+    if len(rows) == limit:
+        out.append(
+            f"\n<sub>stopped at the {limit}-row limit; add LIMIT or aggregate to see more</sub>"
+        )
     return "\n".join(out)

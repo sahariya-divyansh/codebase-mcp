@@ -86,3 +86,69 @@ async def test_read_code_blocks_path_traversal(repo: Path) -> None:
         await client.call_tool("index_repository", {"path": str(repo)})
         result = await client.call_tool("read_code", {"path": "../../../etc/passwd"})
     assert result.is_error
+
+
+@pytest.mark.anyio
+async def test_task_context_tool_returns_a_budgeted_brief(repo: Path) -> None:
+    async with Client(server.mcp) as client:
+        await client.call_tool("index_repository", {"path": str(repo)})
+        out = text(
+            await client.call_tool(
+                "get_task_context",
+                {"task": "hash passwords before storing a user", "token_budget": 1500},
+            )
+        )
+    assert "## Where to look" in out and "api/users.py" in out
+    assert len(out) // 4 <= 1500 * 1.3
+
+
+@pytest.mark.anyio
+async def test_query_index_answers_a_question_retrieval_cannot(repo: Path) -> None:
+    async with Client(server.mcp) as client:
+        await client.call_tool("index_repository", {"path": str(repo)})
+        out = text(
+            await client.call_tool(
+                "query_index",
+                {
+                    "sql": "SELECT language, count(*) AS files FROM files GROUP BY language ORDER BY files DESC"
+                },
+            )
+        )
+    assert "| language | files |" in out
+    assert "python" in out
+
+
+@pytest.mark.anyio
+async def test_query_index_refuses_writes(repo: Path) -> None:
+    async with Client(server.mcp) as client:
+        await client.call_tool("index_repository", {"path": str(repo)})
+        result = await client.call_tool("query_index", {"sql": "DELETE FROM files"})
+        assert result.is_error
+        still_there = text(
+            await client.call_tool("query_index", {"sql": "SELECT count(*) AS n FROM files"})
+        )
+    assert "| 6 |" in still_there
+
+
+@pytest.mark.anyio
+async def test_remember_then_recall_through_task_context(repo: Path) -> None:
+    async with Client(server.mcp) as client:
+        await client.call_tool("index_repository", {"path": str(repo)})
+        saved = text(
+            await client.call_tool(
+                "remember",
+                {
+                    "fact": "The cache TTL is deliberately short because upstream data changes hourly.",
+                    "scope": "svc/cache.go",
+                },
+            )
+        )
+        assert "Saved note" in saved
+        brief = text(
+            await client.call_tool(
+                "get_task_context",
+                {"task": "why does the cache expire entries so quickly", "token_budget": 1500},
+            )
+        )
+    assert "upstream data changes hourly" in brief
+    assert (repo / ".repomind" / "NOTES.md").exists()

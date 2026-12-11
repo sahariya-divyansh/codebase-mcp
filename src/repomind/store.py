@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import sqlite3
 import threading
+import time
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -19,7 +20,7 @@ import numpy as np
 from repomind.chunking import Chunk
 from repomind.parsing.symbols import ParsedFile
 
-SCHEMA_VERSION = "1"
+SCHEMA_VERSION = "2"
 
 _SCHEMA = """
 PRAGMA journal_mode = WAL;
@@ -56,6 +57,18 @@ CREATE TABLE IF NOT EXISTS embeddings (
     vector BLOB NOT NULL,
     PRIMARY KEY (content_hash, model)
 );
+
+-- Durable repository notes: facts an agent learned that are not recoverable from the code.
+CREATE TABLE IF NOT EXISTS notes (
+    id INTEGER PRIMARY KEY,
+    scope TEXT NOT NULL,
+    text TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    uses INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_notes_scope ON notes(scope);
+CREATE VIRTUAL TABLE IF NOT EXISTS notes_fts USING fts5(text, tokenize = 'unicode61 remove_diacritics 2');
 
 CREATE TABLE IF NOT EXISTS symbols (
     id INTEGER PRIMARY KEY,
@@ -106,6 +119,15 @@ class ChunkRow:
 
 
 @dataclass(frozen=True)
+class Note:
+    id: int
+    scope: str
+    text: str
+    updated_at: str
+    uses: int
+
+
+@dataclass(frozen=True)
 class SymbolRow:
     name: str
     qualname: str
@@ -132,15 +154,25 @@ class Store:
         self._conn = sqlite3.connect(db_path, check_same_thread=False)
         self._conn.row_factory = sqlite3.Row
         self._lock = threading.RLock()
+        self._readonly: sqlite3.Connection | None = None
         self._conn.executescript(_SCHEMA)
-        if self.get_meta("schema_version") not in (None, SCHEMA_VERSION):
-            raise RuntimeError(f"Index at {db_path} uses an old schema; delete it and re-index.")
-        self.set_meta("schema_version", SCHEMA_VERSION)
+        self._migrate()
         self._vector_cache: tuple[str, int, np.ndarray, np.ndarray] | None = None
         self._generation = 0
 
+    def _migrate(self) -> None:
+        """Schema changes so far have only added tables, which the script above creates."""
+        found = self.get_meta("schema_version")
+        if found not in (None, "1", SCHEMA_VERSION):
+            raise RuntimeError(
+                f"Index at {self.path} uses an unknown schema; delete it and re-index."
+            )
+        self.set_meta("schema_version", SCHEMA_VERSION)
+
     def close(self) -> None:
         self._conn.close()
+        if self._readonly is not None:
+            self._readonly.close()
 
     # -- meta ---------------------------------------------------------------------------------
 
@@ -374,6 +406,102 @@ class Store:
             "SELECT r.name, f.path, r.line, r.scope FROM refs r JOIN files f ON f.id = r.file_id"
         ).fetchall()
         return [RefRow(r["name"], r["path"], r["line"], r["scope"]) for r in rows]
+
+    def add_note(self, scope: str, text: str) -> int:
+        now = time.strftime("%Y-%m-%dT%H:%M:%S")
+        with self._lock, self._conn:
+            cur = self._conn.execute(
+                "INSERT INTO notes(scope, text, created_at, updated_at) VALUES(?, ?, ?, ?)",
+                (scope, text, now, now),
+            )
+            note_id = cur.lastrowid
+            assert note_id is not None
+            self._conn.execute(
+                "INSERT INTO notes_fts(rowid, text) VALUES(?, ?)", (note_id, f"{scope} {text}")
+            )
+        self._generation += 1
+        return note_id
+
+    def update_note(self, note_id: int, text: str, scope: str | None = None) -> None:
+        now = time.strftime("%Y-%m-%dT%H:%M:%S")
+        with self._lock, self._conn:
+            if scope is None:
+                self._conn.execute(
+                    "UPDATE notes SET text = ?, updated_at = ? WHERE id = ?", (text, now, note_id)
+                )
+            else:
+                self._conn.execute(
+                    "UPDATE notes SET text = ?, scope = ?, updated_at = ? WHERE id = ?",
+                    (text, scope, now, note_id),
+                )
+            row = self._conn.execute(
+                "SELECT scope, text FROM notes WHERE id = ?", (note_id,)
+            ).fetchone()
+            self._conn.execute("DELETE FROM notes_fts WHERE rowid = ?", (note_id,))
+            if row is not None:
+                self._conn.execute(
+                    "INSERT INTO notes_fts(rowid, text) VALUES(?, ?)",
+                    (note_id, f"{row['scope']} {row['text']}"),
+                )
+        self._generation += 1
+
+    def delete_note(self, note_id: int) -> bool:
+        with self._lock, self._conn:
+            cur = self._conn.execute("DELETE FROM notes WHERE id = ?", (note_id,))
+            self._conn.execute("DELETE FROM notes_fts WHERE rowid = ?", (note_id,))
+        self._generation += 1
+        return cur.rowcount > 0
+
+    def mark_note_used(self, note_ids: Sequence[int]) -> None:
+        if not note_ids:
+            return
+        with self._lock, self._conn:
+            self._conn.executemany(
+                "UPDATE notes SET uses = uses + 1 WHERE id = ?", [(i,) for i in note_ids]
+            )
+
+    def notes(self, scopes: Sequence[str] | None = None) -> list[Note]:
+        if scopes is None:
+            rows = self._conn.execute("SELECT * FROM notes ORDER BY scope, id").fetchall()
+        else:
+            marks = ",".join("?" * len(scopes))
+            rows = self._conn.execute(
+                f"SELECT * FROM notes WHERE scope IN ({marks}) ORDER BY scope, id", list(scopes)
+            ).fetchall()
+        return [Note(r["id"], r["scope"], r["text"], r["updated_at"], r["uses"]) for r in rows]
+
+    def search_notes(self, terms: Sequence[str], limit: int = 10) -> list[Note]:
+        if not terms:
+            return []
+        match = " OR ".join('"' + t.replace('"', "") + '"' for t in terms)
+        rows = self._conn.execute(
+            "SELECT n.* FROM notes_fts f JOIN notes n ON n.id = f.rowid WHERE notes_fts MATCH ?"
+            " ORDER BY bm25(notes_fts) LIMIT ?",
+            (match, limit),
+        ).fetchall()
+        return [Note(r["id"], r["scope"], r["text"], r["updated_at"], r["uses"]) for r in rows]
+
+    # -- ad-hoc read-only queries ---------------------------------------------------------------
+
+    def read_only_query(
+        self, sql: str, limit: int, timeout_s: float = 5.0
+    ) -> tuple[list[str], list[tuple]]:
+        """Run one SELECT on a connection opened read-only. Callers must validate the SQL first."""
+        if self._readonly is None:
+            self._conn.commit()
+            self._readonly = sqlite3.connect(
+                f"file:{self.path}?mode=ro", uri=True, check_same_thread=False
+            )
+        conn = self._readonly
+        deadline = time.monotonic() + timeout_s
+        conn.set_progress_handler(lambda: time.monotonic() > deadline, 10_000)
+        try:
+            cur = conn.execute(sql)
+            rows = cur.fetchmany(limit)
+            columns = [d[0] for d in cur.description] if cur.description else []
+        finally:
+            conn.set_progress_handler(None, 0)
+        return columns, [tuple(r) for r in rows]
 
     def stats(self) -> IndexStats:
         one = lambda sql: self._conn.execute(sql).fetchone()[0]  # noqa: E731

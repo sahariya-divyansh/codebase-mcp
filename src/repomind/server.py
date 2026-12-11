@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import logging
 import os
+import sqlite3
 from pathlib import Path
 from typing import Annotated
 
@@ -22,16 +23,32 @@ from pydantic import Field
 
 from repomind import __version__
 from repomind.config import Settings
-from repomind.formatting import format_context, format_hits, format_symbols
+from repomind.formatting import (
+    format_context,
+    format_hits,
+    format_symbols,
+    format_table,
+    format_task_context,
+)
+from repomind.memory import export_markdown
+from repomind.memory import remember as remember_fact
+from repomind.sqlguard import validate_read_only_sql
 from repomind.workspace import Workspace
 
 log = logging.getLogger(__name__)
 
 INSTRUCTIONS = """\
 repomind indexes a code repository and answers questions about it.
-Typical flow: call `index_repository` once (it is incremental, so re-running is cheap), then
-`repo_map` for an overview, `search_code` to find code by meaning or keyword, `find_symbol` for
-an exact definition, and `symbol_context` to see callers and callees before changing something.
+
+Call `index_repository` once (it is incremental, so re-running is cheap). Then:
+- starting a change or investigating a bug -> `get_task_context`, which assembles the files,
+  functions, callers and callees for one task inside a token budget;
+- looking for something specific -> `search_code`, or `find_symbol` for an exact definition;
+- orienting in an unfamiliar repository -> `repo_map`;
+- checking the blast radius of an edit -> `symbol_context`;
+- counting or listing across the whole index -> `query_index` (read-only SQL);
+- learning something about this repository that the code does not state -> `remember`, so the
+  next session starts with it.
 """
 
 READ_ONLY = ToolAnnotations(read_only_hint=True, idempotent_hint=True, open_world_hint=False)
@@ -205,6 +222,83 @@ def index_status() -> str:
         f"Files: {s['files']}, chunks: {s['chunks']}, symbols: {s['symbols']}, references: {s['references']}\n"
         f"Languages: {s['languages']}\nEmbedder: {ws.store.get_meta('embedder') or 'n/a'}"
     )
+
+
+@mcp.tool(annotations=READ_ONLY)
+def get_task_context(
+    task: Annotated[
+        str,
+        Field(
+            description="What you are about to do, in a sentence. e.g. 'the session cookie is not set on a redirect'."
+        ),
+    ],
+    token_budget: Annotated[
+        int, Field(ge=500, le=30000, description="Rough size of the brief to return.")
+    ] = 6000,
+    max_files: Annotated[int, Field(ge=1, le=15)] = 5,
+) -> str:
+    """Everything needed to start one task: the right files, the functions inside them, and the
+    callers and callees around them, packed into a token budget. Prefer this over several
+    `search_code` calls when beginning a change, a bug fix or an investigation."""
+    ws = _workspace()
+    _require_index(ws)
+    return format_task_context(ws.task_context(task, budget=token_budget, max_files=max_files))
+
+
+@mcp.tool(annotations=READ_ONLY)
+def query_index(
+    sql: Annotated[
+        str, Field(description="One read-only SELECT (or WITH ... SELECT) over the index.")
+    ],
+    limit: Annotated[int, Field(ge=1, le=200)] = 50,
+) -> str:
+    """Answer questions about the codebase as a whole with SQL, for things retrieval cannot count:
+    the largest files, functions with the most callers, undocumented public symbols, and so on.
+
+    Schema (read-only):
+      files(id, path, language, hash)
+      symbols(id, file_id, name, qualname, kind, start_line, end_line, signature, docstring, parent)
+      refs(file_id, name, line, scope)            -- one row per call site
+      chunks(id, file_id, start_line, end_line, content, header, scope, symbols)
+      notes(id, scope, text, created_at, updated_at, uses)
+
+    Example: SELECT s.name, count(*) AS callers FROM refs r JOIN symbols s ON s.name = r.name
+             GROUP BY s.name ORDER BY callers DESC
+    """
+    ws = _workspace()
+    _require_index(ws)
+    try:
+        statement = validate_read_only_sql(sql)
+    except ValueError as exc:
+        raise ToolError(str(exc)) from exc
+    try:
+        columns, rows = ws.store.read_only_query(statement, limit)
+    except sqlite3.Error as exc:
+        raise ToolError(f"SQL error: {exc}") from exc
+    return format_table(columns, rows, limit)
+
+
+@mcp.tool(
+    annotations=ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=True)
+)
+def remember(
+    fact: Annotated[
+        str, Field(description="One durable fact about this repository, in a sentence.")
+    ],
+    scope: Annotated[str, Field(description="'repo', or a file path the fact is about.")] = "repo",
+) -> str:
+    """Save something about this repository that the code does not state and that was costly to
+    work out: a convention, a constraint, a gotcha, where a subsystem really lives. Notes come
+    back automatically in `get_task_context`, and are written to `.repomind/NOTES.md` for review.
+    Do not store secrets, task-specific state, or anything already obvious from the code."""
+    ws = _workspace()
+    try:
+        result = remember_fact(ws.store, fact, scope)
+    except ValueError as exc:
+        raise ToolError(str(exc)) from exc
+    written = export_markdown(ws.store, ws.root / ws.settings.index_dir_name / "NOTES.md")
+    verb = "Merged into an existing note" if result.action == "merged" else "Saved note"
+    return f"{verb} for `{result.note.scope}`: {result.note.text}\n({written} notes total, exported to .repomind/NOTES.md)"
 
 
 @mcp.resource(
