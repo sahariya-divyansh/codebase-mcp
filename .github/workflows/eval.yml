@@ -1,0 +1,41 @@
+name: Retrieval benchmark
+
+# Runs the ablation with the real neural embedder (downloaded from Hugging Face on the runner)
+# and publishes the table to the job summary. Manual or weekly, since the model download is large.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 3 * * 1"
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: pip install -e ".[neural]"
+      - name: Fetch the Flask 3.1.0 source used as the corpus
+        run: |
+          pip download flask==3.1.0 --no-deps --no-binary :all: -d corpus
+          tar -xzf corpus/flask-3.1.0.tar.gz -C corpus
+      - name: Cache embedding models
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/fastembed
+          key: fastembed-${{ hashFiles('src/repomind/config.py') }}
+      - name: Offline embedder
+        run: python eval/run_eval.py --repo corpus/flask-3.1.0/src --embedder hashing --out results-hashing.md
+      - name: Neural embedder (jina-embeddings-v2-base-code)
+        env:
+          FASTEMBED_CACHE_PATH: ~/.cache/fastembed
+        run: python eval/run_eval.py --repo corpus/flask-3.1.0/src --embedder fastembed --out results-neural.md
+      - name: Publish
+        run: |
+          { echo "## Offline hashing embedder"; cat results-hashing.md; echo; echo "## Neural embedder"; cat results-neural.md; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-results
+          path: results-*.md
