@@ -59,6 +59,10 @@ own history instead: `eval/build_issue_benchmark.py` pairs each tagged changelog
 problem described in prose, written without reference to the code — with the source files the
 linked commits actually changed. **163 issues across three repositories**, no downloads, no keys.
 
+Numbers below use the offline embedder, so they run anywhere; the
+[benchmark workflow](.github/workflows/eval.yml) reruns the same comparison with the neural code
+model. Every strategy sees the same index, so the comparison between them is like for like.
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/localization-dark.svg">
   <img alt="Hit@1 with bootstrap 95% intervals on issues mined from each repository. On click (120 issues) get_task_context scores 0.82 against 0.48 for search_code and 0.41 for the most-common-file baseline. On flask (29 issues) 0.62 against 0.59 and 0.38. On werkzeug (14 issues) search and task context tie at 0.57 against a 0.14 baseline." src="docs/assets/localization-light.svg" width="100%">
@@ -70,7 +74,8 @@ linked commits actually changed. **163 issues across three repositories**, no do
 - On Werkzeug, 14 items, every strategy ties. Reported, not hidden: that is what a small sample
   looks like, and it is why every figure here carries a bootstrap interval.
 
-Full tables, including MRR and Recall@k: [eval/localization.md](eval/localization.md).
+Full tables, including MRR and Recall@k, and the embedder used:
+[eval/localization.md](eval/localization.md).
 
 ### Retrieval quality: what each technique is worth
 
