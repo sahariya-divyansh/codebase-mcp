@@ -267,17 +267,9 @@ class ContextBuilder:
             if source is None:
                 continue
             if estimate_tokens(source) + 24 <= remaining:
-                return ContextItem(
-                    path,
-                    qualname,
-                    kind,
-                    start,
-                    start + len(source.splitlines()) - 1 if detail != FULL else end,
-                    score,
-                    reason,
-                    detail,
-                    source,
-                )
+                # Always cite the definition's real span, even when only part of it is shown:
+                # the detail level says what was rendered, the range says where it lives.
+                return ContextItem(path, qualname, kind, start, end, score, reason, detail, source)
         return None
 
     @staticmethod

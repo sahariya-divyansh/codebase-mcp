@@ -72,3 +72,24 @@ def test_test_paths_are_recognised_across_conventions() -> None:
     assert is_test_path("pkg/service_test.go")
     assert not is_test_path("src/flask/testing.py")
     assert not is_test_path("src/contest/latest.py")
+
+
+def test_truncated_sections_still_cite_the_whole_definition(workspace: Workspace) -> None:
+    """A preview shows part of a function; the line range must still be the function's own,
+    so an agent that opens the file lands on the right place."""
+    ctx = workspace.task_context("user service and database access", budget=180)
+    partial = [i for i in ctx.items if i.detail != "full" and i.qualname]
+    assert partial, "expected at least one truncated section at this budget"
+    for item in partial:
+        assert item.source.count("\n") < item.end_line - item.start_line
+        symbol = {s.qualname: s for s in workspace.store.symbols_in_file(item.path)}[item.qualname]
+        assert (item.start_line, item.end_line) == (symbol.start_line, symbol.end_line)
+
+
+def test_detail_level_degrades_as_the_budget_shrinks(workspace: Workspace) -> None:
+    levels = {
+        budget: [i.detail for i in workspace.task_context("user service", budget=budget).items]
+        for budget in (120, 250, 700)
+    }
+    assert levels[120] and levels[120][0] in ("signature", "preview")
+    assert "full" in levels[700]
