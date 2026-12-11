@@ -98,7 +98,8 @@ PageRank is about 30 lines of NumPy power iteration in `pagerank.py`. networkx's
 requires scipy, a large dependency for one small algorithm.
 
 **Finding: PageRank as a retrieval prior did not help.** Multiplying fused scores by
-`1 + 0.1 * sqrt(rank / max_rank)` improved 2 queries and hurt 6, so it is off by default. Central
+`1 + 0.1 * sqrt(rank / max_rank)` improved 2 queries and hurt 6 with the offline embedder, and
+dropped MRR from 0.850 to 0.817 with the neural one, so it is off by default. Central
 files are not more likely to answer a specific question. The graph is still the right tool for
 the repo map (orientation) and for caller/callee navigation (impact analysis).
 
@@ -172,9 +173,10 @@ relevant when its lines overlap a labelled definition.
 Limitations, stated plainly:
 
 * One corpus, 40 queries, labelled by the author. Differences under about 0.05 are noise.
-* The table in the README uses the offline hashing embedder, because the development sandbox
-  could not download models. The `Retrieval benchmark` GitHub Action runs the same ablation with
-  the neural embedder and publishes the table to the job summary.
+* The chunk-size sweep above was run with the offline hashing embedder; the README table uses the
+  neural embedder and comes from the `Retrieval benchmark` GitHub Action. Both are in
+  `eval/results.md`, and the conclusions (AST > lines, hybrid > single, PageRank prior off) hold
+  for both.
 * Line-window chunks get credit for any overlap with a target, which favours the baseline.
 
 ## Roadmap

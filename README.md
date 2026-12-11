@@ -43,27 +43,31 @@ data egress:
 
 ## Results
 
-Retrieval ablation on Flask 3.1.0 (`src/`, 24 files), 40 developer-style queries.
-Reproduce with `python eval/run_eval.py --repo <flask>/src`.
+Retrieval ablation on Flask 3.1.0 (`src/`, 24 files), 40 developer-style queries, neural
+embedder `jina-embeddings-v2-base-code` running on CPU. Produced by the
+[benchmark workflow](.github/workflows/eval.yml); reproduce locally with
+`python eval/run_eval.py --repo <flask>/src --embedder fastembed`.
 
 | Chunking | Retrieval | Hit@1 | Recall@5 | MRR | nDCG@10 |
 |---|---|---:|---:|---:|---:|
 | Fixed 40 lines | BM25 | 0.450 | 0.850 | 0.613 | 0.652 |
-| Fixed 40 lines | Dense | 0.400 | 0.725 | 0.560 | 0.584 |
-| Fixed 40 lines | BM25 + Dense (RRF) | 0.425 | 0.875 | 0.591 | 0.646 |
+| Fixed 40 lines | Dense | 0.600 | 0.925 | 0.746 | 0.772 |
+| Fixed 40 lines | BM25 + Dense (RRF) | 0.625 | 0.875 | 0.738 | 0.754 |
 | AST (cAST) | BM25 | 0.575 | 0.850 | 0.693 | 0.706 |
-| AST (cAST) | Dense | 0.475 | 0.775 | 0.616 | 0.631 |
-| **AST (cAST)** | **BM25 + Dense + symbols (default)** | **0.600** | **0.900** | **0.714** | **0.741** |
-| AST (cAST) | + PageRank prior | 0.575 | 0.875 | 0.694 | 0.721 |
+| AST (cAST) | Dense | 0.700 | 0.975 | 0.815 | 0.822 |
+| **AST (cAST)** | **BM25 + Dense + symbols (default)** | **0.750** | **0.975** | **0.850** | **0.854** |
+| AST (cAST) | + PageRank prior | 0.700 | 0.975 | 0.817 | 0.824 |
 
-* AST chunking plus hybrid search puts the right code first 41% more often than the common
-  "40-line chunks + vector search" setup (Hit@1 0.600 vs 0.425).
-* Hybrid beats either retriever alone on Recall@5.
-* Using PageRank as a ranking prior made results slightly worse, so it is off by default. The
-  graph powers the repo map and call navigation instead. See [docs/DESIGN.md](docs/DESIGN.md).
+* Against the common "40-line chunks + vector search" setup, the default puts the right code
+  first 25% more often (Hit@1 0.750 vs 0.600) and raises MRR from 0.746 to 0.850.
+* AST chunking helps every retriever. Hybrid fusion adds on top of the best single retriever.
+* Using PageRank as a ranking prior made results worse with both embedders, so it is off by
+  default. The graph powers the repo map and call navigation instead. See
+  [docs/DESIGN.md](docs/DESIGN.md).
+* Query latency is about 33 ms p50 on CPU, almost all of it embedding the query.
 
-These numbers use the offline embedder. The [benchmark workflow](.github/workflows/eval.yml)
-reruns the table with the neural code embedder.
+The offline embedder (no model download) gives Hit@1 0.600 / MRR 0.714 with the same pipeline;
+full table in [eval/results.md](eval/results.md).
 
 ## Install
 
