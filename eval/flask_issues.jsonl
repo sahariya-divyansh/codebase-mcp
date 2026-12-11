@@ -1,0 +1,29 @@
+{"query": "Ensure subdomains are applied with nested blueprints", "files": ["src/flask/blueprints.py"], "refs": ["4834"]}
+{"query": "Deleting the session cookie uses the httponly flag", "files": ["src/flask/sessions.py"], "refs": ["4485"]}
+{"query": "Include samesite and secure options when removing the session cookie", "files": ["src/flask/sessions.py"], "refs": ["3726"]}
+{"query": "The request context does route matching before opening the session. This could allow a session interface to change behavior based on request.endpoint", "files": ["src/flask/ctx.py"], "refs": ["3776"]}
+{"query": "RequestContext.copy includes the current session object in the request context copy. This prevents session pointing to an out-of-date object", "files": ["src/flask/ctx.py"], "refs": ["2935"]}
+{"query": "The flask command entry point is simplified to take advantage of Werkzeug 0.15's better reloader support. This bumps the Werkzeug dependency to >= 0.15", "files": ["src/flask/cli.py"], "refs": ["3022"]}
+{"query": "The return value from cli.load_dotenv is more consistent with the documentation. It will return False if python-dotenv is not installed, or if the given path isn't a file", "files": ["src/flask/cli.py"], "refs": ["2937"]}
+{"query": "Add an --extra-files option to the flask run CLI command to specify extra files that will trigger the reloader on change", "files": ["src/flask/cli.py"], "refs": ["2897"]}
+{"query": "Blueprints have a cli Click group like app.cli. CLI commands registered with a blueprint will be available as a group under the flask command", "files": ["src/flask/app.py", "src/flask/blueprints.py", "src/flask/helpers.py"], "refs": ["1357"]}
+{"query": "Show a better error message when the view return type is not supported", "files": ["src/flask/app.py"], "refs": ["3214"]}
+{"query": "flask.testing.make_test_environ_builder() has been deprecated in favour of a new class flask.testing.EnvironBuilder", "files": ["src/flask/app.py"], "refs": ["3232"]}
+{"query": "send_file handles an attachment_filename that is a native Python 2 string (bytes) with UTF-8 coded bytes", "files": ["src/flask/helpers.py"], "refs": ["2933"]}
+{"query": "Don't treat lists returned from view functions the same as tuples. Only tuples are interpreted as response data", "files": ["src/flask/app.py"], "refs": ["2736"]}
+{"query": "Change the default for JSONIFY_PRETTYPRINT_REGULAR to False. ~json.jsonify returns a compact format by default, and an indented format in debug mode", "files": ["src/flask/app.py"], "refs": ["2193"]}
+{"query": "Flask.__init__ accepts the host_matching argument and sets it on Flask.url_map", "files": ["src/flask/app.py"], "refs": ["1559"]}
+{"query": "Flask.__init__ accepts the static_host argument and passes it as the host argument when defining the static route", "files": ["src/flask/app.py"], "refs": ["1559"]}
+{"query": "Blueprints gained Blueprint.json_encoder and Blueprint.json_decoder attributes to override the app's encoder and decoder", "files": ["src/flask/blueprints.py"], "refs": ["1898"]}
+{"query": "FLASK_APP can be set to an app factory, with arguments if needed, for example FLASK_APP=myproject.app:create_app('dev')", "files": ["src/flask/cli.py"], "refs": ["2326"]}
+{"query": "Error handling will try handlers registered for blueprint, code, app, code, blueprint, exception, app, exception", "files": ["src/flask/app.py"], "refs": ["2314"]}
+{"query": "Support passing a EnvironBuilder or dict to test_client.open", "files": ["src/flask/testing.py"], "refs": ["2412"]}
+{"query": "Fix a ValueError caused by invalid Range requests in some cases", "files": ["src/flask/helpers.py"], "refs": ["2526"]}
+{"query": "The development server uses threads by default", "files": ["src/flask/cli.py"], "refs": ["2529"]}
+{"query": "Fix encoding behavior of app.config.from_pyfile for Python 3", "files": ["src/flask/config.py"], "refs": ["2118"]}
+{"query": "Use the SERVER_NAME config if it is present as default values for app.run. ,", "files": ["src/flask/app.py"], "refs": ["2109", "2152"]}
+{"query": "Mimetype guessing and ETag generation for file-like objects in send_file has been removed. , :pr`1849`", "files": ["src/flask/helpers.py"], "refs": ["104"]}
+{"query": "Mimetype guessing in send_file now fails loudly and doesn't fall back to application/octet-stream", "files": ["src/flask/helpers.py"], "refs": ["1988"]}
+{"query": "Revert a behavior change that made the dev server crash instead of returning an Internal Server Error", "files": ["src/flask/app.py", "src/flask/cli.py"], "refs": ["2006"]}
+{"query": "Fixed a bug that prevented FLASK_APP=foobar/__init__.py from working", "files": ["src/flask/cli.py"], "refs": ["1872"]}
+{"query": "The automatically provided OPTIONS method is now correctly disabled if the user registered an overriding rule with the lowercase-version options", "files": ["src/flask/app.py"], "refs": ["1288"]}

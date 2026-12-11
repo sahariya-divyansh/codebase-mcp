@@ -1,0 +1,14 @@
+{"query": "The float URL converter does not produce scientific notation, inf, or nan", "files": ["src/werkzeug/routing/converters.py"], "refs": ["3146"]}
+{"query": "parse_list_header preserves partially quoted items, discards empty items, and returns empty for unclosed quoted values", "files": ["src/werkzeug/http.py"], "refs": ["3128"]}
+{"query": "WWWAuthenticate.to_header does not produce a trailing space when there are no parameters", "files": ["src/werkzeug/datastructures/auth.py"], "refs": ["3127"]}
+{"query": "Add the \"werkzeug.profiler\" item to the WSGI environ dictionary passed to `ProfilerMiddleware`'s `filename_format` function. It contains the elapsed and time values for the profiled request", "files": ["src/werkzeug/middleware/profiler.py"], "refs": ["2775"]}
+{"query": "Adjust index of last newline in data start", "files": ["src/werkzeug/sansio/multipart.py"], "refs": ["2761"]}
+{"query": "Don't assume a mimetype for test responses", "files": ["src/werkzeug/sansio/response.py", "src/werkzeug/test.py"], "refs": ["2450"]}
+{"query": "Drop support for Python 2 and 3.5", "files": ["src/werkzeug/exceptions.py", "src/werkzeug/local.py"], "refs": ["1693"]}
+{"query": "Switch the parameter order of default_stream_factory to match the order used when calling it", "files": ["src/werkzeug/urls.py"], "refs": ["1085"]}
+{"query": "MIMEAccept uses MIME parameters for specificity when matching. ,", "files": ["src/werkzeug/http.py"], "refs": ["458", "1574"]}
+{"query": "Building URLs is ~7x faster. Each compiles an optimized function for building itself. ()", "files": ["src/werkzeug/urls.py"], "refs": ["1281"]}
+{"query": "int and float converters in URL rules will handle negative values if passed the signed=True parameter. For example, /jump/<int(signed=True):count>. ()", "files": ["src/werkzeug/_reloader.py"], "refs": ["1355"]}
+{"query": "Add support for status code 424 . ()", "files": ["src/werkzeug/exceptions.py"], "refs": ["1358"]}
+{"query": "If a nested ImportError occurs from the traceback mentions the nested import. Removes an untested code path for handling \"modules not yet set up by the parent.\" ()", "files": ["src/werkzeug/utils.py"], "refs": ["735"]}
+{"query": "The reloader will not prepend the Python executable to the command line if the Python file is marked executable. This allows the reloader to work on NixOS. ()", "files": ["src/werkzeug/_reloader.py"], "refs": ["1242"]}
