@@ -1,0 +1,40 @@
+{"query": "how does the app process an incoming WSGI request end to end", "relevant": ["flask/app.py::Flask.wsgi_app"]}
+{"query": "where is the session cookie signed with the secret key", "relevant": ["flask/sessions.py::SecureCookieSessionInterface.get_signing_serializer"]}
+{"query": "write the session back into the response cookie", "relevant": ["flask/sessions.py::SecureCookieSessionInterface.save_session"]}
+{"query": "load the session from the cookie sent by the browser", "relevant": ["flask/sessions.py::SecureCookieSessionInterface.open_session"]}
+{"query": "generate a URL for an endpoint with arguments", "relevant": ["flask/helpers.py::url_for", "flask/app.py::Flask.url_for"]}
+{"query": "stop the request and return an HTTP error status", "relevant": ["flask/helpers.py::abort"]}
+{"query": "send a file from disk to the client as a download", "relevant": ["flask/helpers.py::send_file"]}
+{"query": "store a one-time message to show on the next page", "relevant": ["flask/helpers.py::flash"]}
+{"query": "retrieve and clear the messages queued for display", "relevant": ["flask/helpers.py::get_flashed_messages"]}
+{"query": "return a JSON response from a view", "relevant": ["flask/json/__init__.py::jsonify"]}
+{"query": "attach a blueprint to the application", "relevant": ["flask/sansio/app.py::App.register_blueprint", "flask/sansio/blueprints.py::Blueprint.register"]}
+{"query": "decorator that maps a URL rule to a view function", "relevant": ["flask/sansio/scaffold.py::Scaffold.route"]}
+{"query": "run a callback before every request", "relevant": ["flask/sansio/scaffold.py::Scaffold.before_request", "flask/app.py::Flask.preprocess_request"]}
+{"query": "register a function that handles a specific exception type", "relevant": ["flask/sansio/scaffold.py::Scaffold.errorhandler"]}
+{"query": "look up which error handler applies to an exception, walking the class hierarchy", "relevant": ["flask/sansio/app.py::App._find_error_handler"]}
+{"query": "unhandled exception turns into an internal server error", "relevant": ["flask/app.py::Flask.handle_exception"]}
+{"query": "render a Jinja template with variables", "relevant": ["flask/templating.py::render_template"]}
+{"query": "render a template as a stream of chunks", "relevant": ["flask/templating.py::stream_template"]}
+{"query": "read settings from a python config file", "relevant": ["flask/config.py::Config.from_pyfile"]}
+{"query": "load configuration from environment variables that start with FLASK_", "relevant": ["flask/config.py::Config.from_prefixed_env"]}
+{"query": "copy uppercase attributes of an object into config", "relevant": ["flask/config.py::Config.from_object"]}
+{"query": "make the application context active", "relevant": ["flask/ctx.py::AppContext.push"]}
+{"query": "tear down the request context after the response", "relevant": ["flask/ctx.py::RequestContext.pop", "flask/app.py::Flask.do_teardown_request"]}
+{"query": "keep the request context available inside a greenlet or background function", "relevant": ["flask/ctx.py::copy_current_request_context", "flask/helpers.py::stream_with_context"]}
+{"query": "client for sending fake requests in tests", "relevant": ["flask/testing.py::FlaskClient", "flask/app.py::Flask.test_client"]}
+{"query": "how does the CLI discover the application instance in a module", "relevant": ["flask/cli.py::find_best_app", "flask/cli.py::locate_app"]}
+{"query": "start the local development server", "relevant": ["flask/app.py::Flask.run", "flask/cli.py::run_command"]}
+{"query": "read .env and .flaskenv files", "relevant": ["flask/cli.py::load_dotenv"]}
+{"query": "serve files from the static folder", "relevant": ["flask/app.py::Flask.send_static_file"]}
+{"query": "match the request path against the url map", "relevant": ["flask/ctx.py::RequestContext.match_request"]}
+{"query": "convert whatever a view returns (string, dict, tuple) into a Response", "relevant": ["flask/app.py::Flask.make_response"]}
+{"query": "class based view that dispatches on HTTP method name", "relevant": ["flask/views.py::MethodView"]}
+{"query": "serializer that preserves types like bytes and datetime in the session", "relevant": ["flask/json/tag.py::TaggedJSONSerializer"]}
+{"query": "run async coroutine views", "relevant": ["flask/app.py::Flask.ensure_sync", "flask/app.py::Flask.async_to_sync"]}
+{"query": "add_url_rule", "relevant": ["flask/sansio/app.py::App.add_url_rule", "flask/sansio/scaffold.py::Scaffold.add_url_rule", "flask/sansio/blueprints.py::Blueprint.add_url_rule", "flask/sansio/blueprints.py::BlueprintSetupState.add_url_rule"]}
+{"query": "register cleanup that runs even when the request failed", "relevant": ["flask/sansio/scaffold.py::Scaffold.teardown_request"]}
+{"query": "default JSON encoder handling dates, decimals and dataclasses", "relevant": ["flask/json/provider.py::DefaultJSONProvider"]}
+{"query": "decide whether the session cookie needs to be set on this response", "relevant": ["flask/sessions.py::SessionInterface.should_set_cookie"]}
+{"query": "SecureCookieSessionInterface.open_session", "relevant": ["flask/sessions.py::SecureCookieSessionInterface.open_session"]}
+{"query": "Config.from_pyfile", "relevant": ["flask/config.py::Config.from_pyfile"]}
