@@ -297,8 +297,11 @@ class Store:
         if not rows:
             ids, mat = np.zeros(0, dtype=np.int64), np.zeros((0, 0), dtype=np.float32)
         else:
-            ids = np.array([r["id"] for r in rows], dtype=np.int64)
-            raw = np.vstack([np.frombuffer(r["vector"], dtype=np.float32) for r in rows])
+            # One buffer and one array, not one array per row: on a 17k-chunk index building the
+            # matrix row by row took about ten seconds, which is the first query a user sees.
+            ids = np.fromiter((r["id"] for r in rows), dtype=np.int64, count=len(rows))
+            flat = np.frombuffer(b"".join(r["vector"] for r in rows), dtype=np.float32)
+            raw = flat.reshape(len(rows), -1)
             norms = np.linalg.norm(raw, axis=1, keepdims=True)
             mat = (raw / np.where(norms == 0, 1, norms)).astype(np.float32)
         self._vector_cache = (model, self._generation, ids, mat)

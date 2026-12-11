@@ -195,7 +195,8 @@ the built-in offline embedder with no download at all.
 | **Embed** | Local ONNX model; vectors keyed by chunk content hash | Edit one function, re-embed one chunk |
 
 Django's 930-file core package indexes in 9 seconds with the offline embedder; the whole
-repository, 2,987 files and 17,437 chunks, takes 31 seconds.
+repository, 2,987 files and 17,437 chunks, takes 31 seconds. On that index a task brief takes
+about 0.6 s on the first call of a session and 50 ms afterwards.
 
 ### Retrieval
 

@@ -12,9 +12,10 @@ from __future__ import annotations
 import math
 from collections import defaultdict
 from dataclasses import dataclass
+from functools import cached_property
 
 from repomind.pagerank import pagerank
-from repomind.store import RefRow, Store, SymbolRow
+from repomind.store import Store, SymbolRow
 from repomind.text import estimate_tokens
 
 # Names defined in many places (``get``, ``run``, ``__init__``) say little about dependencies.
@@ -37,7 +38,7 @@ class CodeGraph:
         for sym in self.symbols:
             self.defs[sym.name].append(sym)
         self.nodes = sorted({s.path for s in self.symbols})
-        self.edges = self._build(store.all_references())
+        self._node_set = set(self.nodes)
         self._global_rank: dict[str, float] | None = None
 
     @staticmethod
@@ -51,23 +52,27 @@ class CodeGraph:
             weight *= 0.1
         return weight
 
-    def _build(self, refs: list[RefRow]) -> dict[tuple[str, str], float]:
+    @cached_property
+    def edges(self) -> dict[tuple[str, str], float]:
+        """File -> file edges, built lazily: only ranking needs them, not caller/callee lookup."""
         counts: dict[tuple[str, str], int] = defaultdict(int)
-        for ref in refs:
+        for ref in self.store.all_references():
             if ref.name in self.defs:
                 counts[(ref.path, ref.name)] += 1
+        targets_for: dict[str, list[str]] = {}
         edges: dict[tuple[str, str], float] = defaultdict(float)
         for (src, name), n in counts.items():
-            targets = {s.path for s in self.defs[name]}
-            w = self.edge_weight(name, n, len(targets)) / len(targets)
+            if src not in self._node_set:
+                continue
+            targets = targets_for.get(name)
+            if targets is None:
+                targets = sorted({s.path for s in self.defs[name]})
+                targets_for[name] = targets
+            weight = self.edge_weight(name, n, len(targets)) / len(targets)
             for dst in targets:
-                if dst != src and src in self._node_set:
-                    edges[(src, dst)] += w
+                if dst != src:
+                    edges[(src, dst)] += weight
         return dict(edges)
-
-    @property
-    def _node_set(self) -> set[str]:
-        return set(self.nodes)
 
     def rank_files(self, focus: list[str] | None = None) -> dict[str, float]:
         seeds = [f for f in (focus or []) if f in self._node_set]

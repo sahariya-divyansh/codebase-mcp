@@ -12,6 +12,10 @@
 * `eval/run_localization.py`: file-localization scores with bootstrap 95% confidence intervals
   and a most-common-file baseline
 * Measured and rejected approximate two-stage vector search; kept as a documented experiment
+* Much faster first query on large repositories: building the file graph no longer rebuilds a
+  set inside its inner loop, graph edges are built only when ranking needs them, and the vector
+  matrix loads as one buffer. On Django (17,437 chunks) the first task brief went from 9.7 s to
+  0.6 s
 
 ## 0.1.0
 

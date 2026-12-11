@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import numpy as np
 import pytest
 
 from repomind.workspace import Workspace
@@ -81,3 +82,20 @@ def test_gitignored_files_are_skipped(repo, monkeypatch) -> None:
     ws = Workspace(repo, Settings(embedder="hashing"), embedder=HashingEmbedder())
     ws.index()
     assert not ws.store.find_symbols("generated_fn")
+
+
+def test_graph_edges_are_built_lazily(workspace: Workspace) -> None:
+    """Caller/callee lookup must not pay for the whole file graph: on a large repository
+    building edges dominates, and most tool calls never need the ranking."""
+    graph = workspace.graph
+    assert "edges" not in graph.__dict__
+    graph.callers("hash_password")
+    assert "edges" not in graph.__dict__
+    graph.rank_files()
+    assert "edges" in graph.__dict__
+
+
+def test_vector_matrix_shape_matches_the_embedder(workspace: Workspace) -> None:
+    ids, matrix = workspace.store.vector_matrix(workspace.embedder.name)
+    assert matrix.shape == (len(ids), 1024)
+    assert np.allclose(np.linalg.norm(matrix, axis=1), 1.0, atol=1e-5)
