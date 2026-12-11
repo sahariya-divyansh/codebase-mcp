@@ -34,9 +34,11 @@ class Theme:
     index: str  # accent per pipeline stage
     store: str
     query: str
+    context: str
     graph: str
-    series_base: str  # benchmark: fixed-line baseline
-    series_ours: str  # benchmark: AST chunking
+    series_base: str  # benchmark: fixed-line baseline / weakest strategy
+    series_ours: str  # benchmark: AST chunking / plain search
+    series_context: str  # benchmark: task context
     grid: str
 
 
@@ -52,9 +54,11 @@ LIGHT = Theme(
     index="#257de0",
     store="#f47230",
     query="#00a37f",
+    context="#ca3a8c",
     graph="#6a4ce2",
     series_base="#f47230",
     series_ours="#257de0",
+    series_context="#008a17",
     grid="#e6eaef",
 )
 DARK = Theme(
@@ -69,9 +73,11 @@ DARK = Theme(
     index="#338ced",
     store="#e76624",
     query="#00a888",
+    context="#e24d8b",
     graph="#9887ef",
     series_base="#e76624",
     series_ours="#338ced",
+    series_context="#0aac23",
     grid="#262c34",
 )
 
@@ -212,20 +218,23 @@ def _pill(svg: Svg, t: Theme, y: float, label: str, accent: str) -> float:
 def architecture(t: Theme) -> str:
     svg = Svg(
         1052,
-        872,
+        1064,
         "repomind architecture",
-        "An MCP client talks to the repomind server. index_repository runs an incremental "
-        "pipeline: discover files, Merkle diff, tree-sitter parse, cAST chunking and local "
-        "embedding into one SQLite file. search_code runs BM25, dense and symbol retrieval, "
-        "fuses them with reciprocal rank fusion and returns Markdown anchored to path:line. "
-        "repo_map and symbol_context use a call-reference graph ranked with PageRank.",
+        "An MCP client calls the repomind server. index_repository runs an incremental pipeline: "
+        "discover files, Merkle diff, tree-sitter parse, cAST chunking and local embedding into "
+        "one SQLite file holding files, symbols, chunks, vectors and notes. search_code fuses "
+        "BM25, dense and symbol retrieval with reciprocal rank fusion. get_task_context funnels "
+        "that evidence from files to symbols, expands one hop along the call graph, fits a token "
+        "budget and orders the brief best-first and second-best-last. repo_map and symbol_context "
+        "use a PageRank-ranked call graph, and query_index runs read-only SQL over the index.",
     )
     _arrowhead(svg, t)
 
-    # MCP client, above the server column
     svg.rect(24, 16, 210, 66, fill=t.node, stroke=t.node_stroke, rx=10)
     svg.text(129, 42, "MCP client", size=15, fill=t.text, weight=600, anchor="middle")
-    svg.text(129, 64, "Claude Code · Cursor · VS Code", size=12, fill=t.muted, anchor="middle")
+    svg.text(
+        129, 64, "Claude Code \u00b7 Cursor \u00b7 VS Code", size=12, fill=t.muted, anchor="middle"
+    )
     _path(svg, t, "M129,82 L129,110")
     svg.text(137, 100, "MCP", size=10.5, fill=t.muted, weight=600)
     svg.text(
@@ -234,27 +243,24 @@ def architecture(t: Theme) -> str:
     svg.text(
         1028,
         66,
-        "one SQLite file · local ONNX models · no API keys",
+        "one SQLite file \u00b7 local ONNX models \u00b7 no API keys",
         size=12,
         fill=t.muted,
         anchor="end",
     )
 
-    # Everything else is laid out on the original grid, shifted left and down.
     svg.add('<g transform="translate(-228,72)">')
 
-    # Server
-    svg.rect(252, 40, 210, 746, fill=t.lane, stroke=t.index, rx=12, sw=1.5)
+    svg.rect(252, 40, 210, 926, fill=t.lane, stroke=t.index, rx=12, sw=1.5)
     svg.text(357, 70, "repomind", size=17, fill=t.text, weight=700, anchor="middle")
-    svg.text(357, 89, "MCP server · stdio / HTTP", size=11.5, fill=t.muted, anchor="middle")
+    svg.text(357, 89, "MCP server \u00b7 stdio / HTTP", size=11.5, fill=t.muted, anchor="middle")
 
-    # Lanes
-    _lane(svg, t, 40, 196, "INDEX  ·  INCREMENTAL", t.index)
-    svg.rect(500, 276, 756, 118, fill=t.lane, stroke=t.lane_stroke, rx=12)
-    _lane(svg, t, 434, 200, "QUERY  ·  HYBRID", t.query)
-    _lane(svg, t, 674, 112, "GRAPH  ·  NAVIGATION", t.graph)
+    _lane(svg, t, 40, 196, "INDEX  \u00b7  INCREMENTAL", t.index)
+    svg.rect(500, 276, 756, 126, fill=t.lane, stroke=t.lane_stroke, rx=12)
+    _lane(svg, t, 442, 176, "SEARCH  \u00b7  HYBRID", t.query)
+    _lane(svg, t, 658, 160, "TASK CONTEXT  \u00b7  ONE CALL", t.context)
+    _lane(svg, t, 858, 118, "GRAPH  \u00b7  NAVIGATION", t.graph)
 
-    # Index lane
     stages = [
         ("Discover", "honours .gitignore"),
         ("Merkle diff", "changed files only"),
@@ -267,89 +273,105 @@ def architecture(t: Theme) -> str:
         if i:
             _path(svg, t, f"M{COL_X[i - 1] + COL_W},130 L{COL_X[i] - 2},130")
 
-    # Store
-    svg.add(f'<rect x="501" y="277" width="4" height="116" rx="2" fill="{t.store}"/>')
-    svg.text(518, 318, "SQLite", size=15, fill=t.text, weight=700)
-    svg.text(518, 339, ".repomind/", size=11.5, fill=t.muted, mono=True)
-    svg.text(518, 356, "index.sqlite3", size=11.5, fill=t.muted, mono=True)
-    svg.text(518, 377, "one file · WAL", size=11.5, fill=t.muted)
+    svg.add(f'<rect x="501" y="277" width="4" height="124" rx="2" fill="{t.store}"/>')
+    svg.text(518, 320, "SQLite", size=15, fill=t.text, weight=700)
+    svg.text(518, 341, ".repomind/", size=11.5, fill=t.muted, mono=True)
+    svg.text(518, 358, "index.sqlite3", size=11.5, fill=t.muted, mono=True)
+    svg.text(518, 379, "one file \u00b7 WAL", size=11.5, fill=t.muted)
     compartments = [
-        ("files", "path → content hash"),
+        ("files", "path \u2192 hash"),
         ("symbols + refs", "defs, call sites"),
-        ("chunks", "FTS5 · BM25 index"),
-        ("vectors", "keyed by chunk hash"),
+        ("chunks", "FTS5 \u00b7 BM25"),
+        ("vectors", "by chunk hash"),
+        ("notes", "what agents learn"),
     ]
-    for i, (title, sub) in enumerate(compartments, start=1):
-        _node(svg, t, COL_X[i], 300, COL_W, 72, title, sub, t.store)
-        _path(svg, t, f"M{COL_X[i] + COL_W / 2},178 L{COL_X[i] + COL_W / 2},298")
+    cw, cx0 = 112, 640
+    for i, (title, sub) in enumerate(compartments):
+        x = cx0 + i * (cw + 12)
+        _node(svg, t, x, 300, cw, 76, title, sub, t.store)
+        if i < 4:
+            _path(
+                svg,
+                t,
+                f"M{COL_X[i] + COL_W / 2},178 L{COL_X[i] + COL_W / 2},250 L{x + cw / 2},250 L{x + cw / 2},298",
+            )
 
-    # Query lane
-    qx, qw = COL_X[0], 100  # narrower query node and retrievers leave room for fan-out arrows
+    qx, qw = COL_X[0], 100
     rx, rw = COL_X[1] - 14, 124
-    _node(svg, t, qx, 516, qw, 44, "query", "", t.query, mono_title=True)
-    retrievers = [("BM25", "exact terms"), ("dense", "meaning"), ("symbol", "identifiers")]
-    for j, (title, sub) in enumerate(retrievers):
-        y = 468 + j * 46
-        svg.rect(rx, y, rw, 40, fill=t.node, stroke=t.node_stroke)
-        svg.add(f'<rect x="{rx + 1}" y="{y + 1}" width="3" height="38" rx="1.5" fill="{t.query}"/>')
-        svg.text(rx + 16, y + 17, title, size=13, fill=t.text, weight=600)
-        svg.text(rx + 16, y + 32, sub, size=11, fill=t.muted)
-        cy = y + 20
-        _path(svg, t, f"M{qx + qw},538 C{qx + qw + 18},538 {rx - 18},{cy} {rx - 2},{cy}")
+    _node(svg, t, qx, 502, qw, 44, "query", "", t.query, mono_title=True)
+    for j, (title, sub) in enumerate(
+        [("BM25", "exact terms"), ("dense", "meaning"), ("symbol", "identifiers")]
+    ):
+        y = 474 + j * 32
+        svg.rect(rx, y, rw, 28, fill=t.node, stroke=t.node_stroke, rx=6)
+        svg.add(f'<rect x="{rx + 1}" y="{y + 1}" width="3" height="26" rx="1.5" fill="{t.query}"/>')
+        svg.text(rx + 14, y + 13, title, size=12, fill=t.text, weight=600)
+        svg.text(rx + 14, y + 24, sub, size=10, fill=t.muted)
+        cy = y + 14
+        _path(svg, t, f"M{qx + qw},524 C{qx + qw + 18},524 {rx - 18},{cy} {rx - 2},{cy}")
         _path(
-            svg, t, f"M{rx + rw},{cy} C{rx + rw + 18},{cy} {COL_X[2] - 18},538 {COL_X[2] - 2},538"
+            svg, t, f"M{rx + rw},{cy} C{rx + rw + 18},{cy} {COL_X[2] - 18},524 {COL_X[2] - 2},524"
         )
-    _node(svg, t, COL_X[2], 508, COL_W, 60, "RRF fusion", "rank-based, k = 60", t.query)
-    _node(svg, t, COL_X[3], 508, COL_W, 60, "Refine", "filter · rerank · cap", t.query)
-    _node(svg, t, COL_X[4], 508, COL_W, 60, "Markdown", "path:line anchors", t.query)
-    _path(svg, t, f"M{COL_X[2] + COL_W},538 L{COL_X[3] - 2},538")
-    _path(svg, t, f"M{COL_X[3] + COL_W},538 L{COL_X[4] - 2},538")
-    # store feeds retrievers
-    _path(svg, t, f"M{rx + rw / 2},394 L{rx + rw / 2},466", dash="4 4")
-    svg.text(rx + rw / 2 + 8, 424, "reads", size=10.5, fill=t.muted)
-    # results return to the server
-    _path(svg, t, f"M{COL_X[4] + COL_W / 2},568 L{COL_X[4] + COL_W / 2},614 L464,614")
-    svg.text(1010, 628, "results, token-budgeted", size=11, fill=t.muted, anchor="middle")
+    _node(svg, t, COL_X[2], 494, COL_W, 60, "RRF fusion", "rank-based, k = 60", t.query)
+    _node(svg, t, COL_X[3], 494, COL_W, 60, "Refine", "filter \u00b7 rerank \u00b7 cap", t.query)
+    _node(svg, t, COL_X[4], 494, COL_W, 60, "Markdown", "path:line anchors", t.query)
+    _path(svg, t, f"M{COL_X[2] + COL_W},524 L{COL_X[3] - 2},524")
+    _path(svg, t, f"M{COL_X[3] + COL_W},524 L{COL_X[4] - 2},524")
+    _path(svg, t, f"M{rx + rw / 2},402 L{rx + rw / 2},472", dash="4 4")
+    svg.text(rx + rw / 2 + 8, 432, "reads", size=10.5, fill=t.muted)
+    _path(svg, t, f"M{COL_X[4] + COL_W / 2},554 L{COL_X[4] + COL_W / 2},588 L464,588")
+    svg.text(1010, 602, "results, token-budgeted", size=11, fill=t.muted, anchor="middle")
 
-    # Graph lane
+    funnel = [
+        ("rank files", "evidence per file"),
+        ("pick symbols", "the unit to read"),
+        ("expand graph", "callers + callees"),
+        ("fit budget", "full \u2192 preview \u2192 signature"),
+        ("order", "best first and last"),
+    ]
+    for i, (title, sub) in enumerate(funnel):
+        _node(svg, t, COL_X[i], 700, COL_W, 70, title, sub, t.context)
+        if i:
+            _path(svg, t, f"M{COL_X[i - 1] + COL_W},735 L{COL_X[i] - 2},735")
+    _path(svg, t, f"M{COL_X[4] + COL_W / 2},770 L{COL_X[4] + COL_W / 2},792 L464,792")
+    svg.text(
+        1004, 786, "one brief that fits the context window", size=11, fill=t.muted, anchor="end"
+    )
+    notes_x = cx0 + 4 * (cw + 12) + cw / 2
+    _path(svg, t, f"M{notes_x},376 L{notes_x},390 L1248,390 L1248,692", dash="4 4")
+    svg.text(1240, 410, "notes", size=10.5, fill=t.muted, anchor="end")
+
     graph = [
         ("call refs", "from the index"),
         ("file graph", "weighted edges"),
         ("PageRank", "personalised"),
-        ("repo_map", "fits a token budget"),
-        ("callers · callees", "impact of a change"),
+        ("repo_map", "fits a budget"),
+        ("callers \u00b7 callees", "impact of a change"),
     ]
     for i, (title, sub) in enumerate(graph):
-        mono = title in ("repo_map",)
-        _node(svg, t, COL_X[i], 702, COL_W, 56, title, sub, t.graph, mono_title=mono)
-    for i in range(1, 4):
-        _path(svg, t, f"M{COL_X[i - 1] + COL_W},730 L{COL_X[i] - 2},730")
-    _path(
-        svg,
-        t,
-        f"M{COL_X[0] + COL_W / 2},758 L{COL_X[0] + COL_W / 2},772 L{COL_X[4] + COL_W / 2},772 "
-        f"L{COL_X[4] + COL_W / 2},761",
-        head=True,
-    )
+        _node(svg, t, COL_X[i], 886, COL_W, 56, title, sub, t.graph, mono_title=title == "repo_map")
+        if i:
+            _path(svg, t, f"M{COL_X[i - 1] + COL_W},914 L{COL_X[i] - 2},914")
 
-    # Tools, aligned with the lane each one drives
-    y = _pill(svg, t, 101, "index_repository", t.index)
-    _path(svg, t, f"M446,{y} L{COL_X[0] - 2},{y}")
-    _pill(svg, t, 145, "read_code", t.index)
-    y = _pill(svg, t, 298, "find_symbol", t.store)
-    _path(svg, t, f"M446,{y} L498,{y}")
-    y = _pill(svg, t, 344, "index_status", t.store)
-    _path(svg, t, f"M446,{y} L498,{y}")
-    y = _pill(svg, t, 522, "search_code", t.query)
-    _path(svg, t, f"M446,{y} L{COL_X[0] - 2},{y}")
-    y = _pill(svg, t, 690, "repo_map", t.graph)
-    _path(svg, t, f"M446,{y} L{COL_X[0] - 2},{y}")
-    y = _pill(svg, t, 736, "symbol_context", t.graph)
-    _path(svg, t, f"M446,{y} L{COL_X[0] - 2},{y}")
-    svg.text(357, 214, "read-only except", size=11, fill=t.muted, anchor="middle")
-    svg.text(357, 230, "index_repository", size=11, fill=t.muted, anchor="middle", mono=True)
-    svg.text(357, 440, "+ 1 resource", size=11.5, fill=t.muted, anchor="middle")
-    svg.text(357, 458, "+ 2 prompts", size=11.5, fill=t.muted, anchor="middle")
+    pills = [
+        (101, "index_repository", t.index, COL_X[0] - 2),
+        (145, "read_code", t.index, None),
+        (298, "query_index", t.store, 498),
+        (344, "find_symbol", t.store, 498),
+        (390, "index_status", t.store, None),
+        (502, "search_code", t.query, COL_X[0] - 2),
+        (712, "get_task_context", t.context, COL_X[0] - 2),
+        (758, "remember", t.context, None),
+        (874, "repo_map", t.graph, COL_X[0] - 2),
+        (920, "symbol_context", t.graph, COL_X[0] - 2),
+    ]
+    for y, label, accent, target in pills:
+        mid = _pill(svg, t, y, label, accent)
+        if target is not None:
+            _path(svg, t, f"M446,{mid} L{target},{mid}")
+    svg.text(357, 200, "read-only except", size=11, fill=t.muted, anchor="middle")
+    svg.text(357, 216, "index_repository and remember", size=10.5, fill=t.muted, anchor="middle")
+    svg.text(357, 440, "+ 1 resource  \u00b7  2 prompts", size=11.5, fill=t.muted, anchor="middle")
     svg.add("</g>")
     return svg.render()
 
@@ -446,12 +468,108 @@ def benchmark(t: Theme, results: dict) -> str:
     return svg.render()
 
 
+def localization(t: Theme, data: dict) -> str:
+    """Grouped bars with bootstrap intervals: baseline vs search vs task context, per repository."""
+    repos = [r for r in ("click", "flask", "werkzeug") if r in data]
+    series = [
+        ("most-common-file baseline", t.series_base),
+        ("search_code", t.series_ours),
+        ("get_task_context", t.series_context),
+    ]
+    width, height = 1000, 418
+    svg = Svg(
+        width,
+        height,
+        "Issue localization accuracy",
+        "Hit@1 with bootstrap 95% intervals on issues mined from each repository's changelog and "
+        "git history. get_task_context reaches 0.83 on click against 0.48 for search_code and a "
+        "0.41 most-common-file baseline; on flask 0.62 against 0.59 and 0.38; on werkzeug all "
+        "three retrieval strategies tie at 0.57 on only 14 items.",
+    )
+    lx = 24
+    for name, color in series:
+        svg.add(f'<rect x="{lx}" y="22" width="12" height="12" rx="3" fill="{color}"/>')
+        svg.text(lx + 18, 33, name, size=13.5, fill=t.text)
+        lx += 230
+    svg.text(
+        width - 24,
+        33,
+        "Hit@1 \u00b7 bars show bootstrap 95% intervals",
+        size=12.5,
+        fill=t.muted,
+        anchor="end",
+    )
+
+    plot_x, plot_w, top = 150, width - 150 - 60, 72
+    row_h, bar_h, gap = 26, 18, 34
+    plot_h = len(repos) * (len(series) * row_h) + (len(repos) - 1) * gap
+    for k in range(5):
+        gx = plot_x + plot_w * k / 4
+        svg.add(
+            f'<line x1="{gx}" y1="{top - 8}" x2="{gx}" y2="{top + plot_h + 4}" '
+            f'stroke="{t.grid}" stroke-width="1"/>'
+        )
+        svg.text(gx, top + plot_h + 22, f"{k / 4:g}", size=12, fill=t.muted, anchor="middle")
+    for r, repo in enumerate(repos):
+        block = data[repo]
+        base_y = top + r * (len(series) * row_h + gap)
+        svg.text(plot_x - 14, base_y + 16, repo, size=14, fill=t.text, weight=700, anchor="end")
+        svg.text(
+            plot_x - 14,
+            base_y + 34,
+            f"{block['items']} issues",
+            size=11.5,
+            fill=t.muted,
+            anchor="end",
+        )
+        for i, (label, color) in enumerate(series):
+            mean, lo, hi = block["strategies"][_match(block, label)]["Hit@1"]
+            y = base_y + i * row_h
+            bw = plot_w * mean
+            svg.add(
+                f'<path d="M{plot_x},{y} H{plot_x + max(bw - 4, 0)} Q{plot_x + bw},{y} '
+                f"{plot_x + bw},{y + 4} V{y + bar_h - 4} Q{plot_x + bw},{y + bar_h} "
+                f'{plot_x + max(bw - 4, 0)},{y + bar_h} H{plot_x} Z" fill="{color}"/>'
+            )
+            cy, x1, x2 = y + bar_h / 2, plot_x + plot_w * lo, plot_x + plot_w * hi
+            svg.add(
+                f'<line x1="{x1}" y1="{cy}" x2="{x2}" y2="{cy}" stroke="{t.text}" '
+                f'stroke-width="1.5" opacity="0.55"/>'
+            )
+            for cap in (x1, x2):
+                svg.add(
+                    f'<line x1="{cap}" y1="{cy - 4}" x2="{cap}" y2="{cy + 4}" '
+                    f'stroke="{t.text}" stroke-width="1.5" opacity="0.55"/>'
+                )
+            weight = 700 if label == "get_task_context" else 400
+            svg.text(x2 + 8, cy + 4.5, f"{mean:.2f}", size=12.5, fill=t.text, weight=weight)
+    svg.add(
+        f'<line x1="{plot_x}" y1="{top - 8}" x2="{plot_x}" y2="{top + plot_h + 4}" '
+        f'stroke="{t.muted}" stroke-width="1"/>'
+    )
+    return svg.render()
+
+
+def _match(block: dict, label: str) -> str:
+    for key in block["strategies"]:
+        if key.startswith(label.split("_")[0]) and label.split("_")[0] in key:
+            if label == "search_code" and key.startswith("search_code"):
+                return key
+            if label == "get_task_context" and key == "get_task_context":
+                return key
+            if label.startswith("most-common") and key.startswith("most-common"):
+                return key
+    return label
+
+
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     results = json.loads((ROOT / "eval" / "results.json").read_text())
+    localization_data = json.loads((ROOT / "eval" / "localization.json").read_text())
     for theme in (LIGHT, DARK):
         (OUT / f"architecture-{theme.name}.svg").write_text(architecture(theme))
         (OUT / f"benchmark-{theme.name}.svg").write_text(benchmark(theme, results))
+        (OUT / f"localization-{theme.name}.svg").write_text(localization(theme, localization_data))
     print(f"wrote figures to {OUT.relative_to(ROOT)}")
 
 
